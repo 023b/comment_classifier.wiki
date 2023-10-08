@@ -1,0 +1,88 @@
+# Used to access our youtube API
+# googleapiclient = Library --> discovery = model --> Build (instance/object) = function
+from googleapiclient.discovery import build
+# module that provides sentiment scores based on the words used
+#  give us scores of the following categories: Positive, Negative, Neutral
+from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
+
+# YouTube Data API v3 is used to get  comments and likes from youtube videos
+API_KEY = 'AIzaSyDARlBwA1CisMJZ0FCZw87V3QGvrpm7wBc'
+
+# Used to communicate with python and youtube data API v3
+youtube = build('youtube', 'v3', developerKey=API_KEY)
+
+# The video ID is located in the URL of the video page, right after the "v=" parameter
+video_id = 'vxTBY_XSTUA'
+
+
+comments_data = []
+
+
+def sentiment_scores(sentence):
+    sia_obj = SentimentIntensityAnalyzer()
+    sentiment_dict = sia_obj.polarity_scores(sentence)
+    return sentiment_dict
+
+
+next_page_token = None
+
+while True:
+    comments_response = youtube.commentThreads().list(
+        part='snippet',
+        videoId=video_id,
+        maxResults=100,
+        pageToken=next_page_token
+    ).execute()
+
+
+    for item in comments_response['items']:
+        comment = item['snippet']['topLevelComment']['snippet']['textDisplay']
+        like_count = item['snippet']['topLevelComment']['snippet']['likeCount']
+        comments_data.append({'comment': comment, 'like_count': like_count})
+
+
+    next_page_token = comments_response.get('nextPageToken')
+
+    if not next_page_token:
+        break
+
+# Print comments and their like counts along with sentiment percentages
+total_likes = 0
+positive_comments = 0
+negative_comments = 0
+neutral_comments = 0
+
+for idx, comment_info in enumerate(comments_data, start=1):
+    comment = comment_info['comment']
+    like_count = comment_info['like_count']
+    sentiment_dict = sentiment_scores(comment)
+    total_likes += like_count
+
+    # Analyze sentiment and count comments by sentiment
+    if sentiment_dict['compound'] >= 0.05:
+        sentiment = "Positive"
+        positive_comments += 1
+    elif sentiment_dict['compound'] <= -0.05:
+        sentiment = "Negative"
+        negative_comments += 1
+    else:
+        sentiment = "Neutral"
+        neutral_comments += 1
+
+    print(str(idx) + '. Comment: ' + comment)
+    print('   Likes: ' + str(like_count))
+    print('   Sentiment: ' + sentiment)
+    print()
+
+# Calculate sentiment percentages
+total_comments = len(comments_data)
+positive_percentage = (positive_comments / total_comments) * 100
+negative_percentage = (negative_comments / total_comments) * 100
+neutral_percentage = (neutral_comments / total_comments) * 100
+
+# Display overall sentiment percentages
+print('Total Comments: ' + str(total_comments))
+print('Total Likes: ' + str(total_likes))
+print('Positive Comments: ' + str(positive_comments) + ' (' + str(positive_percentage) + ' %)')
+print('Negative Comments: ' + str(negative_comments) + ' (' + str(negative_percentage) + ' %)')
+print('Neutral Comments: ' + str(neutral_comments) + ' (' + str(neutral_percentage) + ' %)')
